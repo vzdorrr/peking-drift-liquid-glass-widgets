@@ -20,7 +20,7 @@ dependencies:
   liquid_glass_widgets:
     git:
       url: https://github.com/vzdorrr/peking-drift-liquid-glass-widgets.git
-      ref: main
+      ref: v0.19.5+peking.1
 ```
 
 Then fetch dependencies:
