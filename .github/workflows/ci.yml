@@ -21,7 +21,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install Flutter
         uses: subosito/flutter-action@v2
@@ -37,7 +37,7 @@ jobs:
         run: bash tool/check_format.sh
 
       - name: Analyze package
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       - name: Run tests and compile shaders
         run: flutter test

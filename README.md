@@ -98,7 +98,7 @@ Rendering quality adapts by backend:
 ```sh
 flutter pub get
 bash tool/check_format.sh
-flutter analyze
+flutter analyze --no-fatal-infos
 flutter test
 flutter pub publish --dry-run
 
@@ -111,6 +111,8 @@ The test suite compiles every declared fragment shader. The example bundle is
 an additional package-consumer smoke test for public imports and shader asset
 packaging. CI currently pins Flutter `3.44.4` for reproducible shader and
 formatter output while the package itself supports Flutter `>=3.41.0`.
+Analyzer infos remain visible but are not fatal so the byte-identical upstream
+baseline does not need source-only churn for dependency deprecation notices.
 
 ## License
 
