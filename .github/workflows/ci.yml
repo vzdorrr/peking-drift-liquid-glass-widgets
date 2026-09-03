@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Format, analyze, test, and package smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.4
+          cache: true
+
+      - name: Resolve package dependencies
+        run: flutter pub get
+
+      - name: Verify formatting
+        run: bash tool/check_format.sh
+
+      - name: Analyze package
+        run: flutter analyze
+
+      - name: Run tests and compile shaders
+        run: flutter test
+
+      - name: Validate publishable package contents
+        run: flutter pub publish --dry-run
+
+      - name: Resolve example dependencies
+        working-directory: example
+        run: flutter pub get
+
+      - name: Build consumer bundle with package shaders
+        working-directory: example
+        run: |
+          flutter build bundle --debug
+          for shader in \
+            interactive_indicator.frag \
+            lightweight_glass.frag \
+            liquid_glass_final_render.frag \
+            liquid_glass_geometry_blended.frag
+          do
+            test -s "build/flutter_assets/packages/liquid_glass_widgets/shaders/$shader"
+          done

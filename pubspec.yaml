@@ -1,0 +1,46 @@
+name: liquid_glass_widgets
+description: A maintained Liquid Glass widget and renderer package for Peking Drift Flutter clients.
+version: 0.19.5+peking.1
+
+homepage: https://github.com/vzdorrr/peking-drift-liquid-glass-widgets
+repository: https://github.com/vzdorrr/peking-drift-liquid-glass-widgets
+issue_tracker: https://github.com/vzdorrr/peking-drift-liquid-glass-widgets/issues
+
+topics:
+  - liquid-glass
+  - widgets
+  - glassmorphism
+  - flutter
+  - apple
+
+# Platform support declaration for pub.dev
+platforms:
+  android:
+  ios:
+  linux:
+  macos:
+  web:
+  windows:
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.41.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  equatable: ^2.0.8
+  flutter_shaders: ^0.1.3
+  logging: ^1.3.0
+  meta: ^1.18.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  shaders:
+    - shaders/lightweight_glass.frag
+    - shaders/interactive_indicator.frag
+    - shaders/liquid_glass_geometry_blended.frag
+    - shaders/liquid_glass_final_render.frag

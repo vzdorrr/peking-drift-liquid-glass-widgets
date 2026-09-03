@@ -1,0 +1,25 @@
+Peking Drift Liquid Glass Widgets
+
+This repository is a maintenance fork of liquid_glass_widgets by Sebastian
+Degenaar:
+
+  https://github.com/sdegenaar/liquid_glass_widgets
+  upstream version: 0.19.5
+  upstream commit: 0eb0b1e671ff639eaaf40a88025a66a15345f7e3
+
+The upstream package is distributed under the MIT License. Its LICENSE file is
+preserved in this repository.
+
+The renderer subtree contains code derived from liquid_glass_renderer by
+whynotmake.it. Its version, source URL, licensing notice, synchronization notes,
+and local patch record are preserved at:
+
+  lib/src/renderer/RENDERER_ATTRIBUTION.md
+
+The 0.19.5+peking.1 release adds repository metadata, documentation, a stable
+public renderer entry point, tests, an example, and continuous integration.
+Existing tracked implementation and shader files were copied byte-for-byte
+from the Peking Drift vendored package baseline.
+
+This fork is not affiliated with or endorsed by the upstream authors or Apple
+Inc.

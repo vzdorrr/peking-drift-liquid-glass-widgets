@@ -1,0 +1,17 @@
+name: liquid_glass_widgets_example
+description: Package-consumer smoke example for liquid_glass_widgets.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.41.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  liquid_glass_widgets:
+    path: ../
+
+flutter:
+  uses-material-design: true
