@@ -39,38 +39,25 @@ control exactly what is public:
 **Rule of thumb:** If a user needs a glass shape, they should use `AdaptiveGlass`
 or one of the `Glass*` widgets — never `LiquidGlass` directly.
 
-### Future: two-library architecture (post-v1)
+### Peking Drift public renderer library
 
-For v1+, consider splitting into:
-- `liquid_glass_widgets.dart` — the opinionated widget kit (current)
-- `liquid_glass_widgets/renderer.dart` — raw primitives for power users
-
-This is the pattern used by `go_router`, `riverpod`, and `dio`. It keeps
-autocomplete clean for 95% of users while giving escape hatches to the 5%
-building custom glass widgets.
+The fork already provides two public libraries: `liquid_glass_widgets.dart`
+for the adaptive widget kit and `renderer.dart` for raw renderer primitives.
+The exclusions above apply to the widget-kit barrel; the advanced renderer
+library also exports `LiquidGlass`, stretch primitives, and renderer utilities.
+See the package [README](../../../README.md#public-renderer-entry-point).
 
 ---
 
 ## Syncing upstream changes
 
-Use the sync script for new upstream releases:
-
-```bash
-./tools/sync_renderer.sh <version>
-# e.g. ./tools/sync_renderer.sh 0.2.0-dev.5
-```
-
-The script automatically:
-- Copies and import-fixes the 11 "clean" Dart files
-- Syncs the 6 shaders we use
-- Stages the 5 structurally-modified files for manual diff
-- Updates this file's version/date
-- Runs `flutter analyze`
-
-After the script: manually reconcile the 5 staged structural files
+This fork has no automatic renderer synchronization script. Compare upstream
+changes manually against the version and local patches recorded here, including
+the structurally modified files
 (`liquid_glass.dart`, `liquid_glass_render_scope.dart`,
 `liquid_glass_blend_group.dart`, `rendering/liquid_glass_layer.dart`,
-`shaders.dart`), then delete `.upstream_<version>/` and run `flutter test`.
+`shaders.dart`). Update the version/provenance when importing changes, then run
+the package tests and the example shader-packaging smoke check from the README.
 
 Mark any local deviations with `// [LOCAL PATCH]: <reason>` so they are
 obvious during the next sync.

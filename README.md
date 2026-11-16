@@ -107,9 +107,10 @@ flutter pub get
 flutter build bundle --debug
 ```
 
-The test suite compiles every declared fragment shader. The example bundle is
-an additional package-consumer smoke test for public imports and shader asset
-packaging. CI currently pins Flutter `3.44.4` for reproducible shader and
+The test suite checks accessible shader fallbacks, live blur over platform views,
+grouped settings updates, and compilation of every declared fragment shader.
+The example bundle is an additional package-consumer smoke test for public imports
+and shader asset packaging. CI currently pins Flutter `3.44.4` for reproducible shader and
 formatter output while the package itself supports Flutter `>=3.41.0`.
 Analyzer infos remain visible but are not fatal so the byte-identical upstream
 baseline does not need source-only churn for dependency deprecation notices.

@@ -21,7 +21,6 @@ void main() {
       renderer.LiquidStretch.new,
     ];
 
-    expect(constructors, hasLength(8));
     expect(constructors, everyElement(isA<Function>()));
   });
 }

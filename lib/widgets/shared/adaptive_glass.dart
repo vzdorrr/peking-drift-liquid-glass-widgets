@@ -185,8 +185,8 @@ class AdaptiveGlass extends StatelessWidget {
     // still visually layered, but with no refraction, no specular, and no
     // chromatic aberration. Zero GPU shader cost.
     //
-    // GlassAccessibilityScope must be in the widget tree for this to activate;
-    // without it, defaults.reduceTransparency = false and we proceed normally.
+    // GlassAccessibilityData reads MediaQuery directly by default. An optional
+    // GlassAccessibilityScope can override those system preferences.
     // --------------------------------------------------------------------------
     final accessibilityData = GlassAccessibilityData.of(context);
     if (accessibilityData.reduceTransparency) {
