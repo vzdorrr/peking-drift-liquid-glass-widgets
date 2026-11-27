@@ -739,10 +739,8 @@ class SearchPill extends StatefulWidget {
 }
 
 class SearchPillState extends State<SearchPill> {
-  late final TextEditingController _controller;
-  late final FocusNode _focusNode;
-  bool _ownsController = false;
-  bool _ownsFocusNode = false;
+  late TextEditingController _controller;
+  late FocusNode _focusNode;
 
   // Tracks whether the × clear button should be visible.
   bool _hasText = false;
@@ -752,20 +750,10 @@ class SearchPillState extends State<SearchPill> {
   @override
   void initState() {
     super.initState();
-    if (widget.config.controller != null) {
-      _controller = widget.config.controller!;
-    } else {
-      _controller = TextEditingController();
-      _ownsController = true;
-    }
-    if (widget.config.focusNode != null) {
-      _focusNode = widget.config.focusNode!;
-    } else {
-      _focusNode = FocusNode();
-      _ownsFocusNode = true;
-    }
-
+    _controller = widget.config.controller ?? TextEditingController();
+    _focusNode = widget.config.focusNode ?? FocusNode();
     _hasText = _controller.text.isNotEmpty;
+    _hasFocus = _focusNode.hasFocus;
     _controller.addListener(_onTextChanged);
     _focusNode.addListener(_onFocusChanged);
 
@@ -788,6 +776,33 @@ class SearchPillState extends State<SearchPill> {
   @override
   void didUpdateWidget(covariant SearchPill oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.config.controller != widget.config.controller) {
+      final previous = _controller;
+      previous.removeListener(_onTextChanged);
+      _controller = widget.config.controller ??
+          TextEditingController.fromValue(previous.value);
+      if (oldWidget.config.controller == null) previous.dispose();
+      _controller.addListener(_onTextChanged);
+      _hasText = _controller.text.isNotEmpty;
+    }
+    if (oldWidget.config.focusNode != widget.config.focusNode) {
+      final previous = _focusNode;
+      final hadFocus = previous.hasFocus;
+      previous.removeListener(_onFocusChanged);
+      _focusNode = widget.config.focusNode ?? FocusNode();
+      if (oldWidget.config.focusNode == null) previous.dispose();
+      _focusNode.addListener(_onFocusChanged);
+      _hasFocus = _focusNode.hasFocus;
+      final replacement = _focusNode;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _focusNode != replacement || !widget.isActive) return;
+        if (hadFocus && !replacement.hasFocus) {
+          replacement.requestFocus();
+        } else {
+          widget.onFocusChanged?.call(replacement.hasFocus);
+        }
+      });
+    }
     if (!oldWidget.isActive &&
         widget.isActive &&
         widget.config.autoFocusOnExpand) {
@@ -811,8 +826,8 @@ class SearchPillState extends State<SearchPill> {
   void dispose() {
     _controller.removeListener(_onTextChanged);
     _focusNode.removeListener(_onFocusChanged);
-    if (_ownsFocusNode) _focusNode.dispose();
-    if (_ownsController) _controller.dispose();
+    if (widget.config.focusNode == null) _focusNode.dispose();
+    if (widget.config.controller == null) _controller.dispose();
     super.dispose();
   }
 

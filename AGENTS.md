@@ -13,6 +13,7 @@ the installed dependency in either client.
 | Consumer imports and shader packaging | `test/`, `example/lib/main.dart`, `.github/workflows/ci.yml` |
 
 The supported imports are `liquid_glass_widgets.dart` and `renderer.dart`.
+`GlassTabBar.searchable` принимает замену внешнего контроллера текста и узла фокуса с переносом подписок.
 Raw `LiquidGlass` requires Impeller; portable UI uses the adaptive widget layer.
 Preserve [LICENSE](LICENSE), [NOTICE](NOTICE), and renderer attribution when
 updating upstream code. [README](README.md#development) lists the verification
