@@ -247,38 +247,59 @@ class GlassSearchBar extends StatefulWidget {
 class _GlassSearchBarState extends State<GlassSearchBar> {
   late TextEditingController _controller;
   late FocusNode _focusNode;
-  bool _ownsController = false;
-  bool _ownsFocusNode = false;
   bool _hasText = false;
   bool _showCancelButton = false;
 
   @override
   void initState() {
     super.initState();
-    if (widget.controller != null) {
-      _controller = widget.controller!;
-    } else {
-      _controller = TextEditingController();
-      _ownsController = true;
-    }
-    if (widget.focusNode != null) {
-      _focusNode = widget.focusNode!;
-    } else {
-      _focusNode = FocusNode();
-      _ownsFocusNode = true;
-    }
-
+    _controller = widget.controller ?? TextEditingController();
+    _focusNode = widget.focusNode ?? FocusNode();
     _hasText = _controller.text.isNotEmpty;
+    _showCancelButton = widget.showsCancelButton && _focusNode.hasFocus;
     _controller.addListener(_onTextChanged);
     _focusNode.addListener(_onFocusChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant GlassSearchBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      final previous = _controller;
+      previous.removeListener(_onTextChanged);
+      _controller =
+          widget.controller ?? TextEditingController.fromValue(previous.value);
+      _controller.addListener(_onTextChanged);
+      _hasText = _controller.text.isNotEmpty;
+      if (oldWidget.controller == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
+      }
+    }
+    if (oldWidget.focusNode != widget.focusNode) {
+      final previous = _focusNode;
+      final hadFocus = previous.hasFocus;
+      previous.removeListener(_onFocusChanged);
+      final replacement = _focusNode = widget.focusNode ?? FocusNode();
+      replacement.addListener(_onFocusChanged);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (oldWidget.focusNode == null) previous.dispose();
+        if (mounted &&
+            _focusNode == replacement &&
+            widget.enabled &&
+            hadFocus) {
+          replacement.requestFocus();
+        }
+      });
+    }
+    _showCancelButton = widget.showsCancelButton && _focusNode.hasFocus;
   }
 
   @override
   void dispose() {
     _controller.removeListener(_onTextChanged);
     _focusNode.removeListener(_onFocusChanged);
-    if (_ownsFocusNode) _focusNode.dispose();
-    if (_ownsController) _controller.dispose();
+    if (widget.focusNode == null) _focusNode.dispose();
+    if (widget.controller == null) _controller.dispose();
     super.dispose();
   }
 
@@ -288,11 +309,9 @@ class _GlassSearchBarState extends State<GlassSearchBar> {
   }
 
   void _onFocusChanged() {
-    if (widget.showsCancelButton) {
-      final hasFocus = _focusNode.hasFocus;
-      if (hasFocus != _showCancelButton) {
-        setState(() => _showCancelButton = hasFocus);
-      }
+    final showCancelButton = widget.showsCancelButton && _focusNode.hasFocus;
+    if (showCancelButton != _showCancelButton) {
+      setState(() => _showCancelButton = showCancelButton);
     }
   }
 

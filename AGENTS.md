@@ -14,6 +14,7 @@ the installed dependency in either client.
 
 The supported imports are `liquid_glass_widgets.dart` and `renderer.dart`.
 `GlassTabBar.searchable` принимает замену внешнего контроллера текста и узла фокуса с переносом подписок.
+`GlassSearchBar` поддерживает замену контроллера и узла фокуса, переносит активный фокус и сохраняет значение поля при переходе на внутренний контроллер.
 Raw `LiquidGlass` requires Impeller; portable UI uses the adaptive widget layer.
 Preserve [LICENSE](LICENSE), [NOTICE](NOTICE), and renderer attribution when
 updating upstream code. [README](README.md#development) lists the verification
