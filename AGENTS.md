@@ -1,21 +1,12 @@
 # Liquid Glass Widgets
 
-Public Flutter dependency used by `../../mobile` and `../../admin`; each client
-pins the remote Git commit in its pubspec. Editing this checkout does not change
-the installed dependency in either client.
+Public Flutter package used by the Peking Drift learner and admin apps. Both consumers pin a published Git commit in their pubspec. Local edits take effect in consumers after the revision is updated.
 
 | Task | Start here |
 | --- | --- |
-| Public widgets and adaptive rendering | `lib/liquid_glass_widgets.dart`, `lib/widgets/shared/adaptive_glass.dart` |
-| Navigation bars and gestures | `lib/widgets/surfaces/`, `lib/widgets/surfaces/shared/` |
-| Low-level renderer and shaders | `lib/renderer.dart`, `lib/src/renderer/`, `shaders/` |
-| Theme, quality, accessibility | `lib/theme/`, `lib/utils/`, `lib/types/` |
-| Consumer imports and shader packaging | `test/`, `example/lib/main.dart`, `.github/workflows/ci.yml` |
+| Public controls, navigation, input and accessible rendering | [Widget guide](lib/widgets/AGENTS.md), [public exports](lib/liquid_glass_widgets.dart) |
+| Renderer changes, shaders and Impeller | [Renderer guide](lib/src/renderer/AGENTS.md), [supported renderer exports](lib/renderer.dart) |
+| Theme, quality and shared types | [theme](lib/theme/), [types](lib/types/), [utils](lib/utils/) |
+| Consumer integration | [Example](example/lib/main.dart), [CI](.github/workflows/ci.yml) |
 
-The supported imports are `liquid_glass_widgets.dart` and `renderer.dart`.
-`GlassTabBar.searchable` принимает замену внешнего контроллера текста и узла фокуса с переносом подписок.
-`GlassSearchBar` поддерживает замену контроллера и узла фокуса, переносит активный фокус и сохраняет значение поля при переходе на внутренний контроллер.
-Raw `LiquidGlass` requires Impeller; portable UI uses the adaptive widget layer.
-Preserve [LICENSE](LICENSE), [NOTICE](NOTICE), and renderer attribution when
-updating upstream code. [README](README.md#development) lists the verification
-commands; the formatter's one upstream exception is in `tool/check_format.sh`.
+From the package root run `bash tool/check_format.sh`, `flutter analyze --no-fatal-infos` and `flutter test`. The [development guide](README.md#development) covers the example bundle and package validation. Preserve the [license](LICENSE) and [renderer attribution](NOTICE) when updating upstream code.

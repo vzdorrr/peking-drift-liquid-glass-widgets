@@ -416,6 +416,7 @@ class _GlassSearchBarState extends State<GlassSearchBar> {
                     padding: const EdgeInsets.only(left: 10),
                     child: GlassButton(
                       onTap: _handleCancel,
+                      enabled: widget.enabled,
                       width: widget.height,
                       height: widget.height,
                       shape: const LiquidOval(),

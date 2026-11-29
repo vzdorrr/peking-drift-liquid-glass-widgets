@@ -5,6 +5,165 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as widgets;
 import 'package:liquid_glass_widgets/renderer.dart' as renderer;
 
 void main() {
+  testWidgets('disabled search actions preserve the external value',
+      (tester) async {
+    final controller = TextEditingController(text: 'China');
+    final changes = <String>[];
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: widgets.GlassSearchBar(
+      controller: controller,
+      enabled: false,
+      onChanged: changes.add,
+      quality: widgets.GlassQuality.minimal,
+    ))));
+    await tester.tap(find.byKey(const ValueKey('clear')));
+    await tester.pumpAndSettle();
+    expect(controller.text, 'China');
+    expect(changes, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  testWidgets('discrete slider measures divisions from its lower bound',
+      (tester) async {
+    for (final min in [10.0, -20.0]) {
+      final events = <double>[];
+      final completed = <double>[];
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: Center(
+                  child: SizedBox(
+        width: 300,
+        child: widgets.GlassSlider(
+            min: min,
+            max: min + 10,
+            divisions: 5,
+            value: min,
+            quality: widgets.GlassQuality.minimal,
+            onChanged: events.add,
+            onChangeEnd: completed.add),
+      )))));
+      final box = tester.getRect(find.byType(widgets.GlassSlider));
+      final drag = await tester.startGesture(box.center);
+      await drag.moveTo(Offset(box.left + 15, box.center.dy));
+      await tester.pump();
+      await drag.moveTo(Offset(box.left + 14, box.center.dy));
+      await tester.pump();
+      expect(events.last, min);
+      await drag.moveTo(Offset(box.left + 15 + 270 * 0.4, box.center.dy));
+      await tester.pump();
+      expect(events.last, min + 4);
+      await drag.moveTo(Offset(box.right - 15, box.center.dy));
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(events.last, min + 10);
+      expect(completed, [min + 10]);
+    }
+  });
+
+  testWidgets('slider ends with the emitted value before the parent commits',
+      (tester) async {
+    final starts = <double>[];
+    final changes = <double>[];
+    final ends = <double>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: SizedBox(
+            width: 300,
+            child: widgets.GlassSlider(
+              value: 0,
+              onChangeStart: starts.add,
+              onChanged: changes.add,
+              onChangeEnd: ends.add,
+              quality: widgets.GlassQuality.minimal,
+            ),
+          ),
+        ),
+      ),
+    ));
+    final slider = find.byType(widgets.GlassSlider);
+    final box = tester.getRect(slider);
+    final drag = await tester.startGesture(box.center);
+    await drag.moveBy(const Offset(48, 0));
+    await drag.moveTo(Offset(box.right - 15, box.center.dy));
+    await drag.up();
+    await tester.pumpAndSettle();
+
+    expect(starts, [0]);
+    expect(changes.last, 1);
+    expect(ends, [1]);
+    expect(tester.widget<widgets.GlassSlider>(slider).value, 0);
+  });
+
+  testWidgets('disabling the slider cancels input and leaves parent gestures',
+      (tester) async {
+    final starts = <double>[];
+    final changes = <double>[];
+    final ends = <double>[];
+    var parentDrags = 0;
+    Widget screen({required bool enabled}) => MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 300,
+                child: GestureDetector(
+                  onHorizontalDragStart: (_) => parentDrags++,
+                  child: widgets.GlassSlider(
+                    label: 'Volume',
+                    value: 0.25,
+                    onChangeStart: starts.add,
+                    onChanged: enabled ? changes.add : null,
+                    onChangeEnd: ends.add,
+                    quality: widgets.GlassQuality.minimal,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+    final slider = find.byType(widgets.GlassSlider);
+    final semantics = find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.label == 'Volume');
+
+    await tester.pumpWidget(screen(enabled: false));
+    await tester.drag(slider, const Offset(80, 0));
+    await tester.pumpAndSettle();
+    expect(starts, isEmpty);
+    expect(changes, isEmpty);
+    expect(ends, isEmpty);
+    expect(parentDrags, 1);
+    final disabled = tester.widget<Semantics>(semantics).properties;
+    expect(disabled.value, '25%');
+    expect(disabled.enabled, isFalse);
+    expect(disabled.onIncrease, isNull);
+    expect(disabled.onDecrease, isNull);
+
+    await tester.pumpWidget(screen(enabled: true));
+    final drag = await tester.startGesture(tester.getCenter(slider));
+    await drag.moveBy(const Offset(48, 0));
+    await drag.moveBy(const Offset(32, 0));
+    await tester.pump();
+    expect(starts, [0.25]);
+    expect(changes, isNotEmpty);
+    expect(tester.widget<Semantics>(semantics).properties.value, isNot('25%'));
+    final beforeDisable = List<double>.of(changes);
+    await tester.pumpWidget(screen(enabled: false));
+    await drag.moveBy(const Offset(30, 0));
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Semantics>(semantics).properties.value, '25%');
+    expect(changes, beforeDisable);
+    expect(ends, isEmpty);
+
+    await tester.drag(slider, const Offset(-90, 0));
+    await tester.pumpAndSettle();
+    expect(starts, [0.25]);
+    expect(ends, isEmpty);
+    expect(parentDrags, 2);
+  });
+
   testWidgets('standalone search replaces its text and focus bindings',
       (tester) async {
     final first = TextEditingController(text: 'First query');

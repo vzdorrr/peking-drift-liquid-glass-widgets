@@ -139,13 +139,13 @@ class GlassSlider extends StatefulWidget {
   /// Must be between [min] and [max].
   final double value;
 
-  /// Called when the user is selecting a new value.
+  /// Called when the user is selecting a new value, or null to disable input.
   final ValueChanged<double>? onChanged;
 
   /// Called when the user starts dragging the slider.
   final ValueChanged<double>? onChangeStart;
 
-  /// Called when the user finishes dragging the slider.
+  /// Called with the last selected value when the user finishes dragging.
   final ValueChanged<double>? onChangeEnd;
 
   /// The minimum value of the slider.
@@ -317,6 +317,14 @@ class _GlassSliderState extends State<GlassSlider>
   }
 
   @override
+  void didUpdateWidget(covariant GlassSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.onChanged != null && widget.onChanged == null) {
+      _cleanupDrag();
+    }
+  }
+
+  @override
   void dispose() {
     _scaleController.dispose();
     _thicknessController.dispose();
@@ -330,7 +338,7 @@ class _GlassSliderState extends State<GlassSlider>
 
   void _handleDragDown(DragDownDetails details) {
     // Instant visual response on touch down (iOS 26)
-    if (_isDragging) return;
+    if (_isDragging || widget.onChanged == null) return;
 
     setState(() {
       _isDragging = true;
@@ -342,11 +350,14 @@ class _GlassSliderState extends State<GlassSlider>
 
   void _handleDragStart(DragStartDetails details) {
     // Only call onChangeStart once per interaction
+    if (!_isDragging || widget.onChanged == null) return;
     widget.onChangeStart?.call(widget.value);
   }
 
   void _handleDragUpdate(
       DragUpdateDetails details, BoxConstraints constraints) {
+    final onChanged = widget.onChanged;
+    if (!_isDragging || onChanged == null) return;
     final box = context.findRenderObject()! as RenderBox;
     final localPosition = box.globalToLocal(details.globalPosition);
 
@@ -366,7 +377,8 @@ class _GlassSliderState extends State<GlassSlider>
     // Snap to divisions if provided
     if (widget.divisions != null) {
       final stepSize = (widget.max - widget.min) / widget.divisions!;
-      newValue = (newValue / stepSize).round() * stepSize + widget.min;
+      newValue =
+          widget.min + (normalizedX * widget.divisions!).round() * stepSize;
       newValue = newValue.clamp(widget.min, widget.max);
 
       // Haptic feedback on division change
@@ -379,25 +391,25 @@ class _GlassSliderState extends State<GlassSlider>
       _dragValue = newValue;
     });
 
-    widget.onChanged?.call(newValue);
+    onChanged(newValue);
   }
 
   void _handleDragEnd(DragEndDetails details) {
-    _cleanupDrag();
-    widget.onChangeEnd?.call(widget.value);
+    if (!_isDragging || widget.onChanged == null) return;
+    final value = _dragValue ?? widget.value;
+    setState(_cleanupDrag);
+    widget.onChangeEnd?.call(value);
   }
 
   void _handleDragCancel() {
-    _cleanupDrag();
+    if (_isDragging) setState(_cleanupDrag);
   }
 
   void _cleanupDrag() {
     if (!_isDragging) return;
 
-    setState(() {
-      _isDragging = false;
-      _dragValue = null;
-    });
+    _isDragging = false;
+    _dragValue = null;
 
     // Scale down thumb when ending drag
     unawaited(_scaleController.reverse());
@@ -415,6 +427,7 @@ class _GlassSliderState extends State<GlassSlider>
 
   @override
   Widget build(BuildContext context) {
+    final enabled = widget.onChanged != null;
     // Inherit quality from parent layer or theme if not explicitly set
     _effectiveQuality = GlassThemeHelpers.resolveQuality(
       context,
@@ -462,26 +475,30 @@ class _GlassSliderState extends State<GlassSlider>
         return Semantics(
           label: widget.label ?? 'Slider',
           value: '${(normalizedValue * 100).round()}%',
-          increasedValue: '${(normalizedIncreased * 100).round()}%',
-          decreasedValue: '${(normalizedDecreased * 100).round()}%',
-          onIncrease: widget.onChanged != null
+          enabled: enabled,
+          increasedValue:
+              enabled ? '${(normalizedIncreased * 100).round()}%' : null,
+          decreasedValue:
+              enabled ? '${(normalizedDecreased * 100).round()}%' : null,
+          onIncrease: enabled
               ? () {
                   widget.onChanged!(increasedValue);
                 }
               : null,
-          onDecrease: widget.onChanged != null
+          onDecrease: enabled
               ? () {
                   widget.onChanged!(decreasedValue);
                 }
               : null,
           child: RepaintBoundary(
             child: GestureDetector(
-              onHorizontalDragDown: _handleDragDown,
-              onHorizontalDragStart: _handleDragStart,
-              onHorizontalDragUpdate: (details) =>
-                  _handleDragUpdate(details, constraints),
-              onHorizontalDragEnd: _handleDragEnd,
-              onHorizontalDragCancel: _handleDragCancel,
+              onHorizontalDragDown: enabled ? _handleDragDown : null,
+              onHorizontalDragStart: enabled ? _handleDragStart : null,
+              onHorizontalDragUpdate: enabled
+                  ? (details) => _handleDragUpdate(details, constraints)
+                  : null,
+              onHorizontalDragEnd: enabled ? _handleDragEnd : null,
+              onHorizontalDragCancel: enabled ? _handleDragCancel : null,
               child: SizedBox(
                 height: widget.thumbRadius * 2 + 16,
                 width: constraints.maxWidth,

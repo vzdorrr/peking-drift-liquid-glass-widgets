@@ -676,7 +676,7 @@ class _GlassTextFieldState extends State<GlassTextField> {
         if (widget.suffixIcon != null) ...[
           SizedBox(width: widget.iconSpacing),
           GestureDetector(
-            onTap: widget.onSuffixTap,
+            onTap: widget.enabled ? widget.onSuffixTap : null,
             child: widget.suffixIcon,
           ),
         ],
