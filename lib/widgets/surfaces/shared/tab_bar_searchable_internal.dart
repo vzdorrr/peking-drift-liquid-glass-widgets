@@ -291,23 +291,9 @@ class SearchableTabIndicatorState extends State<SearchableTabIndicator>
             resistance: 0.08,
             anchorStretch: false, // Tab bars use jelly-follow, not anchored
             child: Listener(
-              onPointerDown: (_) {
-                if (mounted) setState(() => tabIsDown = true);
-              },
-              onPointerUp: (e) {
-                if (!mounted) return;
-                if (!tabIsDragging) setState(() => tabIsDown = false);
-                // If a gesture is still flagged active after the pointer lifts,
-                // its terminal callback was dropped (PlatformView arena race) —
-                // self-heal on the next frame, honoring the lift position so a
-                // recovering tap also navigates. No-ops on a clean gesture.
-                recoverIfGestureStuck(e.position);
-              },
-              onPointerCancel: (e) {
-                if (!mounted) return;
-                if (!tabIsDragging) setState(() => tabIsDown = false);
-                recoverIfGestureStuck(e.position);
-              },
+              onPointerDown: onBarPointerDown,
+              onPointerUp: onBarPointerUp,
+              onPointerCancel: onBarPointerCancel,
               child: GestureDetector(
                 key: ValueKey(gestureEpoch),
                 behavior: HitTestBehavior.opaque,

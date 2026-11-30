@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Restore the selected tab after a cancelled gesture in both bottom tab bars.
+- Recover a dropped gesture callback over a PlatformView. A pointer release
+  selects the tab at the lift point and a cancellation restores the selection.
+
 ## 0.19.5+peking.1 - 2026-09-03
 
 - Extracted the byte-identical tracked Peking Drift package baseline into a

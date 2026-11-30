@@ -52,7 +52,7 @@ mixin TabDragGestureMixin<T extends StatefulWidget> on State<T> {
 
   /// Bumped to force the interactive [GestureDetector] — and its underlying
   /// framework gesture recognizer — to be torn down and recreated. Used by
-  /// [recoverIfGestureStuck] to clear a recognizer left wedged after a dropped
+  /// [_recoverIfGestureStuck] to clear a recognizer left wedged after a dropped
   /// terminal callback over a PlatformView. Concrete classes must key the
   /// detector on this value.
   int gestureEpoch = 0;
@@ -63,6 +63,9 @@ mixin TabDragGestureMixin<T extends StatefulWidget> on State<T> {
   /// race) and the recognizer is wedged — covers both the `down`-without-cancel
   /// (tap) and `START`-without-end (drag) freeze signatures.
   bool _gestureActive = false;
+  final _barPointers = <int>{};
+  bool _pointerCancelled = false;
+  int _gestureSequence = 0;
 
   /// Локальный форк: true с момента tap-down (курсор переехал на нажатую вкладку)
   /// до коммита тапа ([onBarTapUp]) или начала drag'а. Если жест отменяется
@@ -123,13 +126,47 @@ mixin TabDragGestureMixin<T extends StatefulWidget> on State<T> {
         tabCount,
       );
 
+  int _tabIndexAt(Offset position) {
+    final relativeX = (alignmentFromGlobal(position) + 1) / 2;
+    return (relativeX * tabCount).floor().clamp(0, tabCount - 1);
+  }
+
   // ── Gesture handlers ──────────────────────────────────────────────────────
+
+  void onBarPointerDown(PointerDownEvent event) {
+    if (!mounted || !_barPointers.add(event.pointer)) return;
+    if (_barPointers.length != 1) return;
+    _gestureSequence++;
+    _pointerCancelled = false;
+    if (!tabIsDown) setState(() => tabIsDown = true);
+  }
+
+  void onBarPointerUp(PointerUpEvent event) {
+    if (!mounted ||
+        !_barPointers.remove(event.pointer) ||
+        _barPointers.isNotEmpty) return;
+    if (!tabIsDragging && tabIsDown) setState(() => tabIsDown = false);
+    _recoverIfGestureStuck(event.position, cancelled: false);
+  }
+
+  void onBarPointerCancel(PointerCancelEvent event) {
+    if (!mounted ||
+        !_barPointers.remove(event.pointer) ||
+        _barPointers.isNotEmpty) return;
+    // An accepted Flutter drag can report onEnd for this event.
+    _pointerCancelled = true;
+    if (_gestureActive) {
+      _recoverIfGestureStuck(event.position, cancelled: true);
+    } else if (tabIsDown || tabIsDragging || _tapPending) {
+      _settleGesture(tabIndex);
+    }
+  }
 
   /// `onHorizontalDragDown` — marks pointer as pressed for jelly activation.
   void onBarDragDown(DragDownDetails d) {
     if (!mounted) return;
     _gestureActive = true;
-    setState(() => tabIsDown = true);
+    if (!tabIsDown) setState(() => tabIsDown = true);
   }
 
   /// `onHorizontalDragStart` — drag confirmed; lock position to pointer.
@@ -199,6 +236,11 @@ mixin TabDragGestureMixin<T extends StatefulWidget> on State<T> {
   /// Velocity fling is layered on top so a fast swipe carries the indicator
   /// past the nearest-position tab.
   void onBarDragEnd(DragEndDetails d) {
+    if (!mounted || !_gestureActive) return;
+    if (_pointerCancelled) {
+      _settleGesture(tabIndex);
+      return;
+    }
     final relX = (tabXAlign + 1) / 2;
     final positionIndex =
         (relX * (tabCount - 1)).round().clamp(0, tabCount - 1);
@@ -213,47 +255,47 @@ mixin TabDragGestureMixin<T extends StatefulWidget> on State<T> {
       target = positionIndex - 1;
     }
 
+    _settleGesture(target, commit: true);
+  }
+
+  /// `onHorizontalDragCancel` rolls back the indicator to the current tab.
+  void onBarDragCancel() {
+    if (!_gestureActive && !_tapPending) return;
+    if (tabIsDragging || _pointerCancelled) {
+      _settleGesture(tabIndex);
+      return;
+    }
+
     _gestureActive = false;
+    final sequence = _gestureSequence;
+    // The recognizer also cancels when a tap wins the arena. Give tap-up
+    // this frame to commit before rolling back an uncommitted preview.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted && sequence == _gestureSequence && _tapPending) {
+        _settleGesture(tabIndex);
+      }
+    });
+  }
+
+  void _settleGesture(
+    int target, {
+    bool commit = false,
+    bool recreateRecognizer = false,
+  }) {
+    _gestureActive = false;
+    _tapPending = false;
+    final sequence = _gestureSequence;
     _applyDragResolution(() {
+      if (sequence != _gestureSequence) return;
       setState(() {
         tabIsDragging = false;
         tabIsDown = false;
         tabXAlign = computeTabAlignment(target);
-        barSwayOffset = 0.0; // spring back to center
+        barSwayOffset = 0.0;
+        if (recreateRecognizer) gestureEpoch++;
       });
-      notifyTabChanged(target);
+      if (commit) notifyTabChanged(target);
     });
-  }
-
-  /// `onHorizontalDragCancel` — snap to nearest tab without velocity.
-  void onBarDragCancel() {
-    _gestureActive = false;
-    if (tabIsDragging) {
-      final relX = (tabXAlign + 1) / 2;
-      final target = (relX * (tabCount - 1)).round().clamp(0, tabCount - 1);
-      _applyDragResolution(() {
-        setState(() {
-          tabIsDragging = false;
-          tabIsDown = false;
-          tabXAlign = computeTabAlignment(target);
-          barSwayOffset = 0.0; // spring back to center
-        });
-        notifyTabChanged(target);
-      });
-    } else {
-      // Локальный форк: не drag. На чистом тапе onHorizontalDragCancel тоже
-      // срабатывает (drag проиграл арену) — но курсор УЖЕ переехал на нажатую
-      // вкладку в onBarTapDown, и его сейчас сбрасывать нельзя: коммит придёт в
-      // onBarTapUp. Поэтому возврат к текущей вкладке делаем отложенно и только
-      // если тап так и не закоммитился (_tapPending всё ещё true) — т.е. это была
-      // настоящая отмена жеста, а не тап.
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _tapPending) {
-          _tapPending = false;
-          setState(() => tabXAlign = computeTabAlignment(tabIndex));
-        }
-      });
-    }
   }
 
   /// `onTapDown` — marks the bar pressed (jelly visible) but does NOT switch
@@ -267,13 +309,12 @@ mixin TabDragGestureMixin<T extends StatefulWidget> on State<T> {
   /// или при отпускании после drag'а ([onBarDragEnd]).
   void onBarTapDown(TapDownDetails d) {
     if (!mounted) return;
-    final alignment = alignmentFromGlobal(d.globalPosition);
-    final relX = (alignment + 1) / 2;
-    final index = (relX * tabCount).floor().clamp(0, tabCount - 1);
+    final index = _tabIndexAt(d.globalPosition);
     _tapPending = true;
     setState(() {
       tabIsDown = true;
-      tabXAlign = computeTabAlignment(index); // курсор сразу едет на нажатую вкладку
+      tabXAlign =
+          computeTabAlignment(index); // курсор сразу едет на нажатую вкладку
     });
   }
 
@@ -281,67 +322,27 @@ mixin TabDragGestureMixin<T extends StatefulWidget> on State<T> {
   /// переключаем на вкладку под точкой отпускания. Повторный тап по активной
   /// вкладке по-прежнему пробрасывается (для scroll-to-top / refresh, issue #22).
   void onBarTapUp(TapUpDetails d) {
-    _tapPending = false; // тап коммитится — возврат курсора в onBarDragCancel не нужен
-    final alignment = alignmentFromGlobal(d.globalPosition);
-    final relX = (alignment + 1) / 2;
-    final index = (relX * tabCount).floor().clamp(0, tabCount - 1);
-    // Явно сбрасываем «нажатое» состояние (джелли/увеличение линзы) и фиксируем
-    // курсор на вкладке. Без этого тап по ТЕКУЩЕЙ вкладке оставлял линзу
-    // увеличенной: notifyTabChanged не меняет tabIndex → нет rebuild от
-    // updateTabAlignIfNeeded, который обычно гасит толщину при переходе на другую
-    // вкладку.
-    if (mounted) {
-      setState(() {
-        tabIsDown = false;
-        tabXAlign = computeTabAlignment(index);
-      });
+    if (_pointerCancelled) {
+      _settleGesture(tabIndex);
+      return;
     }
-    notifyTabChanged(index);
+    _settleGesture(_tabIndexAt(d.globalPosition), commit: true);
   }
 
-  /// Safety net for a dropped gesture terminal callback while the bar floats
-  /// over an iOS PlatformView.
-  ///
-  /// Over a PlatformView (e.g. a map), an interactive Flutter widget's gesture
-  /// recognizer can have its terminal callback dropped in a race with the
-  /// platform view's native gesture handling — a long-standing iOS
-  /// PlatformView gesture-arena limitation, reproducible with this indicator
-  /// dragged/tapped over a Mapbox map. The recognizer is then left wedged with
-  /// [_gestureActive] still set and the bar stops receiving touches until
-  /// something disposes it. Two signatures: `down` with no `onCancel` (a tap)
-  /// and `START` with no `onEnd` (a drag).
-  ///
-  /// The raw [Listener] in the concrete class fires `onPointerUp` /
-  /// `onPointerCancel` regardless of arena resolution, so it calls this on each
-  /// with the [upPosition] (the lift point). If a gesture is still flagged
-  /// active on the next frame (its real terminal callback never ran), dispose
-  /// the wedged recognizer via [gestureEpoch] (a state reset alone won't clear
-  /// it — only disposal does, which is why the search morph un-freezes) and
-  /// select the tab **under the lift point**.
-  ///
-  /// We resolve to [upPosition], never [tabXAlign]: a gesture that wedged
-  /// mid-drag stops reporting finger movement, so [tabXAlign] is frozen at the
-  /// press point and would snap the user back to where they started. The lift
-  /// point is the only trustworthy signal for where they actually intended to
-  /// go. (Recovery is a correctness backstop, not a substitute for smooth
-  /// drag-tracking — which over a PlatformView requires a native pointer
-  /// barrier the framework can't provide from Dart.)
-  void recoverIfGestureStuck(Offset upPosition) {
+  /// If a PlatformView swallows the recognizer's terminal callback, re-create
+  /// the recognizer after the raw event. Pointer-up commits at the lift point.
+  /// Pointer cancellation restores the caller's selection.
+  void _recoverIfGestureStuck(Offset position, {required bool cancelled}) {
     if (!_gestureActive) return;
+    final sequence = _gestureSequence;
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_gestureActive) return;
-      final relX = (alignmentFromGlobal(upPosition) + 1) / 2;
-      final target = (relX * tabCount).floor().clamp(0, tabCount - 1);
-      setState(() {
-        _gestureActive = false;
-        _tapPending = false;
-        tabIsDragging = false;
-        tabIsDown = false;
-        tabXAlign = computeTabAlignment(target);
-        barSwayOffset = 0.0;
-        gestureEpoch++; // dispose the wedged recognizer
-      });
-      notifyTabChanged(target);
+      if (!mounted || sequence != _gestureSequence || !_gestureActive) return;
+      _settleGesture(
+        cancelled ? tabIndex : _tabIndexAt(position),
+        commit: !cancelled,
+        recreateRecognizer: true,
+      );
     });
+    SchedulerBinding.instance.ensureVisualUpdate();
   }
 }

@@ -565,31 +565,16 @@ class TabIndicatorState extends State<TabIndicator>
             resistance: 0.08,
             anchorStretch: false, // Tab bars use jelly-follow, not anchored
             child: Listener(
-              // Raw pointer events fire BEFORE gesture recognizers and never compete
-              // in the gesture arena, so tabIsDown is always set on the very first event.
-              onPointerDown: (_) {
-                if (mounted) setState(() => tabIsDown = true);
-              },
-              // On finger/button lift, clear tabIsDown if not mid-drag.
-              // Listener fires regardless of which gesture recognizer won the arena.
-              onPointerUp: (_) {
-                if (!tabIsDragging && mounted) {
-                  setState(() => tabIsDown = false);
-                }
-              },
-              onPointerCancel: (_) {
-                if (!tabIsDragging && mounted) {
-                  setState(() => tabIsDown = false);
-                }
-              },
+              onPointerDown: onBarPointerDown,
+              onPointerUp: onBarPointerUp,
+              onPointerCancel: onBarPointerCancel,
               child: GestureDetector(
+                key: ValueKey(gestureEpoch),
                 behavior: HitTestBehavior.opaque,
                 onHorizontalDragDown: onBarDragDown,
                 onHorizontalDragStart: onBarDragStart,
                 onHorizontalDragUpdate: onBarDragUpdate,
                 onHorizontalDragEnd: onBarDragEnd,
-                // On cancel (e.g. parent scroll steals the gesture or pointer goes
-                // off-screen), tabIsDown is cleared by the Listener when pointer lifts.
                 onHorizontalDragCancel: onBarDragCancel,
                 onTapDown:
                     onBarTapDown, // DX1: makes jelly visible on desktop taps
