@@ -143,14 +143,9 @@ class SegmentedControlContentState extends State<SegmentedControlContent> {
   }
 
   void _onDragEnd(DragEndDetails details) {
-    setState(() {
-      _isDragging = false;
-      _isDown = false;
-    });
-
+    if (!_isDragging) return;
     final box = context.findRenderObject()! as RenderBox;
     final currentRelativeX = (_xAlign + 1) / 2;
-    final segmentWidth = 1.0 / widget.segments.length;
     final indicatorWidth = 1.0 / widget.segments.length;
     final draggableRange = 1.0 - indicatorWidth;
     final velocityX =
@@ -159,39 +154,20 @@ class SegmentedControlContentState extends State<SegmentedControlContent> {
     final targetSegmentIndex = DraggableIndicatorPhysics.computeTargetIndex(
       currentRelativeX: currentRelativeX,
       velocityX: velocityX,
-      itemWidth: segmentWidth,
+      itemWidth: 1.0 / (widget.segments.length - 1),
       itemCount: widget.segments.length,
     );
 
-    _xAlign = _computeXAlignmentForSegment(targetSegmentIndex);
-
-    if (targetSegmentIndex != widget.selectedIndex) {
-      widget.onSegmentSelected(targetSegmentIndex);
-    }
+    _onDragCancel();
+    _onSegmentTap(targetSegmentIndex);
   }
 
   void _onDragCancel() {
-    if (_isDragging) {
-      final currentRelativeX = (_xAlign + 1) / 2;
-      final targetSegmentIndex = DraggableIndicatorPhysics.computeTargetIndex(
-        currentRelativeX: currentRelativeX,
-        velocityX: 0,
-        itemWidth: 1.0 / widget.segments.length,
-        itemCount: widget.segments.length,
-      );
-      setState(() {
-        _isDragging = false;
-        _isDown = false;
-        _xAlign = _computeXAlignmentForSegment(targetSegmentIndex);
-      });
-      if (targetSegmentIndex != widget.selectedIndex) {
-        widget.onSegmentSelected(targetSegmentIndex);
-      }
-    } else {
-      setState(
-        () => _xAlign = _computeXAlignmentForSegment(widget.selectedIndex),
-      );
-    }
+    setState(() {
+      _isDragging = false;
+      _isDown = false;
+      _xAlign = _computeXAlignmentForSegment(widget.selectedIndex);
+    });
   }
 
   void _onSegmentTap(int index) {
@@ -239,9 +215,8 @@ class SegmentedControlContentState extends State<SegmentedControlContent> {
       onPointerUp: (_) {
         if (!_isDragging) setState(() => _isDown = false);
       },
-      onPointerCancel: (_) {
-        if (!_isDragging) setState(() => _isDown = false);
-      },
+      // Flutter can report a cancelled, accepted drag as a drag end.
+      onPointerCancel: (_) => _onDragCancel(),
       child: GestureDetector(
         onHorizontalDragDown: _onDragDown,
         onHorizontalDragUpdate: _onDragUpdate,
@@ -324,16 +299,13 @@ class SegmentedControlContentState extends State<SegmentedControlContent> {
                     Expanded(
                       child: RepaintBoundary(
                         child: GestureDetector(
-                          onTap: () => _onSegmentTap(i),
-                          onTapDown: (_) {
-                            if (!widget.segments[i].enabled) return;
-                            if (i != widget.selectedIndex) {
-                              widget.onSegmentSelected(i);
-                            }
-                          },
+                          onTap: widget.segments[i].enabled
+                              ? () => _onSegmentTap(i)
+                              : null,
                           behavior: HitTestBehavior.opaque,
                           child: Semantics(
                             button: true,
+                            enabled: widget.segments[i].enabled,
                             selected: widget.selectedIndex == i,
                             label: widget.segments[i].semanticLabel ??
                                 widget.segments[i].label ??

@@ -129,7 +129,11 @@ class GlassPicker extends StatelessWidget {
     required List<T> items,
     required Widget Function(T item) itemBuilder,
     String? title,
+    String confirmLabel = 'OK',
   }) {
+    if (items.isEmpty) return Future<T?>.value();
+    final choices = List<T>.of(items, growable: false);
+    var selectedIndex = 0;
     return showCupertinoModalPopup<T>(
       context: context,
       builder: (context) => Container(
@@ -138,30 +142,37 @@ class GlassPicker extends StatelessWidget {
           color: CupertinoColors.systemBackground.resolveFrom(context),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
-        child: Column(
-          children: [
-            if (title != null)
-              Container(
-                height: 50,
-                alignment: Alignment.center,
-                child: Text(title,
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            Expanded(
-              child: CupertinoPicker.builder(
-                itemExtent: 40,
-                onSelectedItemChanged: (index) {
-                  // Handle live update if needed
-                },
-                itemBuilder: (context, index) {
-                  if (index < 0 || index >= items.length) return null;
-                  return itemBuilder(items[index]);
-                },
-                childCount: items.length,
-              ),
-            ),
-          ],
-        ),
+        child: SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                if (title != null)
+                  Container(
+                    height: 50,
+                    alignment: Alignment.center,
+                    child: Text(title,
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                Expanded(
+                  child: CupertinoPicker.builder(
+                    itemExtent: 40,
+                    onSelectedItemChanged: (index) {
+                      selectedIndex = index;
+                    },
+                    itemBuilder: (context, index) {
+                      if (index < 0 || index >= choices.length) return null;
+                      return itemBuilder(choices[index]);
+                    },
+                    childCount: choices.length,
+                  ),
+                ),
+                CupertinoButton(
+                  onPressed: () =>
+                      Navigator.of(context).pop(choices[selectedIndex]),
+                  child: Text(confirmLabel),
+                ),
+              ],
+            )),
       ),
     );
   }

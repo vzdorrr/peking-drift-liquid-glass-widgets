@@ -466,7 +466,7 @@ class ScrollableSegmentContentState extends State<ScrollableSegmentContent>
       // to match computeTargetIndex's coordinate contract.
       final double currentRelativeX = (_xAlign + 1) / 2;
       final double relativeVelocity = width > 0 ? velocityX / width : 0.0;
-      final double itemWidth = 1.0 / widget.tabs.length;
+      final double itemWidth = 1.0 / (widget.tabs.length - 1);
       targetTabIndex = DraggableIndicatorPhysics.computeTargetIndex(
         currentRelativeX: currentRelativeX,
         velocityX: relativeVelocity,
@@ -475,22 +475,8 @@ class ScrollableSegmentContentState extends State<ScrollableSegmentContent>
       );
     }
 
-    setState(() {
-      _isDragging = false;
-      _isDraggingIndicator = false;
-      _isDown = false;
-      if (!widget.isScrollable) {
-        _xAlign = _computeXAlignmentForTab(targetTabIndex);
-      }
-    });
-
-    if (targetTabIndex != widget.selectedIndex) {
-      widget.onTabSelected(targetTabIndex);
-    } else if (widget.isScrollable) {
-      // Snap scrollable indicator to the precise tab position.
-      _indOffsetSpring.setValue(_tabOffsets[targetTabIndex]);
-      _indWidthSpring.animateTo(_tabWidths[targetTabIndex]);
-    }
+    _handleDragCancel();
+    _onTabTap(targetTabIndex);
   }
 
   void _handleDragCancel() {
@@ -498,10 +484,13 @@ class ScrollableSegmentContentState extends State<ScrollableSegmentContent>
       _isDragging = false;
       _isDraggingIndicator = false;
       _isDown = false;
-      if (!widget.isScrollable) {
-        _xAlign = _computeXAlignmentForTab(widget.selectedIndex);
-      }
+      _xAlign = _computeXAlignmentForTab(widget.selectedIndex);
     });
+    final selectedIndex = widget.selectedIndex;
+    if (widget.isScrollable && selectedIndex < _tabOffsets.length) {
+      _indOffsetSpring.setValue(_tabOffsets[selectedIndex]);
+      _indWidthSpring.animateTo(_tabWidths[selectedIndex]);
+    }
   }
 
   void _onTabTap(int index) {
@@ -591,7 +580,7 @@ class ScrollableSegmentContentState extends State<ScrollableSegmentContent>
       unselectedIconColor,
     );
 
-    return RawGestureDetector(
+    final detector = RawGestureDetector(
       gestures: {
         HorizontalDragGestureRecognizer: GestureRecognizerFactoryWithHandlers<
             HorizontalDragGestureRecognizer>(
@@ -777,6 +766,9 @@ class ScrollableSegmentContentState extends State<ScrollableSegmentContent>
         },
       ),
     );
+    // The recognizer can report a cancelled, accepted drag as a drag end.
+    return Listener(
+        onPointerCancel: (_) => _handleDragCancel(), child: detector);
   }
 
   Widget _buildTabLabels(

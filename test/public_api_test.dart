@@ -3,8 +3,157 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as widgets;
 import 'package:liquid_glass_widgets/renderer.dart' as renderer;
+import 'package:liquid_glass_widgets/widgets/shared/animated_glass_indicator.dart';
 
 void main() {
+  for (final scrollable in [false, true]) {
+    testWidgets(
+        'segment gestures respect selection and enabled state ($scrollable)',
+        (tester) async {
+      const segments = [
+        widgets.GlassSegment(label: 'One'),
+        widgets.GlassSegment(label: 'Two', enabled: false),
+        widgets.GlassSegment(label: 'Three'),
+        widgets.GlassSegment(label: 'Four'),
+        widgets.GlassSegment(label: 'Five'),
+      ];
+      var selected = 0;
+      var hostBuilds = 0;
+      final events = <int>[];
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Builder(builder: (context) {
+            hostBuilds++;
+            return Center(
+              child: SizedBox(
+                width: 300,
+                child: StatefulBuilder(builder: (context, setState) {
+                  void select(int index) {
+                    events.add(index);
+                    setState(() => selected = index);
+                  }
+
+                  return scrollable
+                      ? widgets.GlassSegmentedControl.scrollable(
+                          segments: segments,
+                          selectedIndex: selected,
+                          onSegmentSelected: select,
+                          quality: widgets.GlassQuality.minimal,
+                        )
+                      : widgets.GlassSegmentedControl(
+                          segments: segments,
+                          selectedIndex: selected,
+                          onSegmentSelected: select,
+                          quality: widgets.GlassQuality.minimal,
+                        );
+                }),
+              ),
+            );
+          }),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final baselineBuilds = hostBuilds;
+      (double, double?) indicator() {
+        final pill = tester
+            .widgetList<AnimatedGlassIndicator>(
+              find.byType(AnimatedGlassIndicator),
+            )
+            .firstWhere((indicator) => indicator.paintBackground);
+        return (pill.exactOffset ?? pill.alignment.x, pill.exactWidth);
+      }
+
+      final initial = indicator();
+      final first = tester.getCenter(find.text('One'));
+      final disabled = tester.getCenter(find.text('Two'));
+      final active = tester.getCenter(find.text('Three'));
+      Future<void> dragTo(Offset target, {bool cancel = false}) async {
+        final gesture = await tester.startGesture(first);
+        await tester.pump();
+        await gesture.moveBy(const Offset(22, 0),
+            timeStamp: const Duration(milliseconds: 100));
+        await gesture.moveTo(target,
+            timeStamp: const Duration(milliseconds: 450));
+        await tester.pumpAndSettle();
+        expect(indicator().$1, isNot(closeTo(initial.$1, .1)));
+        if (cancel) {
+          await gesture.cancel();
+        } else {
+          await gesture.up(timeStamp: const Duration(milliseconds: 850));
+        }
+        await tester.pumpAndSettle();
+      }
+
+      void expectInitial() {
+        expect(events, isEmpty);
+        expect(indicator().$1, closeTo(initial.$1, .01));
+        if (initial.$2 case final width?) {
+          expect(indicator().$2, closeTo(width, .01));
+        }
+      }
+
+      await tester.tapAt(disabled);
+      await tester.pumpAndSettle();
+      expectInitial();
+      await dragTo(disabled);
+      expectInitial();
+      await dragTo(disabled, cancel: true);
+      expectInitial();
+      await dragTo(active, cancel: true);
+      expectInitial();
+      await dragTo(active);
+      expect(events, [2]);
+      expect(indicator().$1, greaterThan(initial.$1 + .5));
+      await tester.tap(find.text('One'));
+      await tester.pumpAndSettle();
+      expect(events, [2, 0]);
+      expect(indicator().$1, closeTo(initial.$1, .01));
+      expect(hostBuilds, baselineBuilds);
+    });
+  }
+
+  testWidgets(
+      'picker confirms the selected or initial item and supports cancellation',
+      (tester) async {
+    String? result;
+    var choices = ['A', 'B', 'C'];
+    await tester.pumpWidget(CupertinoApp(
+        home: Builder(
+            builder: (context) => CupertinoButton(
+                child: const Text('Open'),
+                onPressed: () async {
+                  result = await widgets.GlassPicker.showSheet(
+                      context: context,
+                      items: choices,
+                      itemBuilder: (v) => Center(child: Text(v)));
+                }))));
+    Future<void> open() async {
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(result, 'A');
+    await open();
+    final wheel =
+        tester.widget<ListWheelScrollView>(find.byType(ListWheelScrollView));
+    (wheel.controller as FixedExtentScrollController).jumpToItem(1);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(result, 'B');
+    await open();
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+    expect(result, isNull);
+    choices = [];
+    await open();
+    expect(find.byType(CupertinoPicker), findsNothing);
+    expect(result, isNull);
+  });
+
   testWidgets('disabled search actions preserve the external value',
       (tester) async {
     final controller = TextEditingController(text: 'China');
